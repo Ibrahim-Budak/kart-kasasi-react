@@ -10,6 +10,14 @@ import {
   kanalYapilandirildi
 } from '../utils/canliKanal';
 
+// Yeşil/kırmızı doğru-yanlış anlamı taşıdığı için telefonda kullanılmıyor
+const SIK_RENK = {
+  secilen: '#a78bfa',
+  secilenArka: 'rgba(167, 139, 250, 0.22)',
+  kazanan: '#fbbf24',
+  kazananArka: 'rgba(251, 191, 36, 0.2)'
+};
+
 function cihazIdAl() {
   try {
     let id = localStorage.getItem('oyla_cihaz_id');
@@ -198,11 +206,12 @@ export default function OylaMobil() {
                       padding: '1.1rem',
                       borderRadius: '12px',
                       border: `2px solid ${
-                        kazandi || secildi ? 'var(--status-success)' : 'var(--accent-blue)'
+                        kazandi ? SIK_RENK.kazanan : secildi ? SIK_RENK.secilen : 'var(--accent-blue)'
                       }`,
-                      background:
-                        kazandi || secildi
-                          ? 'rgba(0, 230, 118, 0.2)'
+                      background: kazandi
+                        ? SIK_RENK.kazananArka
+                        : secildi
+                          ? SIK_RENK.secilenArka
                           : 'rgba(0, 168, 255, 0.14)',
                       color: '#fff',
                       fontSize: '1.1rem',
@@ -218,7 +227,18 @@ export default function OylaMobil() {
                       {sik.kod}) {sik.metin}
                     </span>
                     {(secildi || kazandi) && (
-                      <CheckCircle2 size={20} color="var(--status-success)" />
+                      <span
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontSize: '0.72rem',
+                          color: kazandi ? SIK_RENK.kazanan : SIK_RENK.secilen
+                        }}
+                      >
+                        {kazandi ? 'En çok oy' : 'Oyunuz'}
+                        <CheckCircle2 size={20} />
+                      </span>
                     )}
                   </button>
                 );

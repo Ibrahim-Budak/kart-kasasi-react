@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, RotateCcw, Users, CheckCircle2, Clock } from 'lucide-react';
+import { Play, RotateCcw, Users, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { useOyun } from '../context/OyunContext';
 import { dinle } from '../utils/canliKanal';
 import { soundEngine } from '../utils/soundEngine';
@@ -208,6 +208,10 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
           const oySayisi = oylar[sik.kod] || 0;
           const yuzde = toplamOy > 0 ? Math.round((oySayisi / toplamOy) * 100) : 0;
           const seciliSonuc = kazananKod === sik.kod;
+          const dogruMu =
+            seciliSonuc && sik.metin.toUpperCase() === aktifSoru.dogruCevap.toUpperCase();
+          const sonucRenk = dogruMu ? sonucRenk : '#ff5252';
+          const sonucArka = dogruMu ? sonucArka : 'rgba(255, 82, 82, 0.18)';
 
           return (
             <div
@@ -216,10 +220,10 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
                 padding: '0.75rem 0.95rem',
                 borderRadius: '8px',
                 border: `2px solid ${
-                  seciliSonuc ? 'var(--status-success)' : 'rgba(0, 168, 255, 0.3)'
+                  seciliSonuc ? sonucRenk : 'rgba(0, 168, 255, 0.3)'
                 }`,
                 background: seciliSonuc
-                  ? 'rgba(0, 230, 118, 0.18)'
+                  ? sonucArka
                   : 'rgba(17, 27, 43, 0.85)',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -236,7 +240,7 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 700,
                   fontSize: '0.95rem',
-                  color: seciliSonuc ? 'var(--status-success)' : '#f8fafc'
+                  color: seciliSonuc ? sonucRenk : '#f8fafc'
                 }}
               >
                 <span
@@ -244,7 +248,7 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
                     padding: '0.2rem 0.55rem',
                     borderRadius: '5px',
                     background: seciliSonuc
-                      ? 'var(--status-success)'
+                      ? sonucRenk
                       : 'rgba(0, 240, 255, 0.15)',
                     color: seciliSonuc ? '#040810' : 'var(--accent-cyan)'
                   }}
@@ -254,8 +258,14 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
                 <span>{sik.metin}</span>
                 {seciliSonuc && (
                   <>
-                    <CheckCircle2 size={18} color="var(--status-success)" />
-                    <span style={{ fontSize: '0.72rem', opacity: 0.9 }}>EN ÇOK OY</span>
+                    {dogruMu ? (
+                      <CheckCircle2 size={18} color={sonucRenk} />
+                    ) : (
+                      <XCircle size={18} color={sonucRenk} />
+                    )}
+                    <span style={{ fontSize: '0.72rem', opacity: 0.9 }}>
+                      EN ÇOK OY • {dogruMu ? 'DOĞRU' : 'YANLIŞ'}
+                    </span>
                   </>
                 )}
               </div>
@@ -265,7 +275,7 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.85rem',
                   fontWeight: 700,
-                  color: seciliSonuc ? 'var(--status-success)' : 'var(--accent-cyan)'
+                  color: seciliSonuc ? sonucRenk : 'var(--accent-cyan)'
                 }}
               >
                 {oySayisi} oy (%{yuzde})
