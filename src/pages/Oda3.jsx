@@ -239,7 +239,6 @@ export default function Oda3() {
         <CanliOylamaPaneli
           aktifSoru={aktifSoru}
           tamamlandi={sorularTamam}
-          onSureBittiSecim={cevabiIsle}
         />
       </div>
     </OdaLayout>

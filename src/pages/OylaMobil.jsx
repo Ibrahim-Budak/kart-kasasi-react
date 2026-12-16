@@ -145,6 +145,24 @@ export default function OylaMobil() {
           </span>
         </div>
 
+        <style>{`
+          @keyframes soruGiris {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          @keyframes sikGiris {
+            from { opacity: 0; transform: translateX(-12px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+          .soru-gecis { animation: soruGiris 0.45s ease both; }
+          .sik-gecis { animation: sikGiris 0.45s ease both; }
+          .sik-btn { transition: background 0.3s ease, border-color 0.3s ease, opacity 0.3s ease, transform 0.15s ease; }
+          .sik-btn:not(:disabled):active { transform: scale(0.98); }
+          @media (prefers-reduced-motion: reduce) {
+            .soru-gecis, .sik-gecis { animation: none; }
+          }
+        `}</style>
+
         {!kanalYapilandirildi ? (
           <div style={{ textAlign: 'center', padding: '1.5rem 0', color: 'var(--status-danger, #ff5252)' }}>
             Canlı bağlantı ayarı eksik (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
@@ -154,8 +172,8 @@ export default function OylaMobil() {
             İlk sorunun açılması bekleniyor...
           </div>
         ) : (
-          <>
-            <div>
+          <React.Fragment key={aktifSoru.id}>
+            <div className="soru-gecis">
               <div style={{ fontSize: '0.82rem', color: 'var(--accent-cyan)', marginBottom: '0.35rem' }}>
                 {aktifSoru.baslik}
               </div>
@@ -165,16 +183,18 @@ export default function OylaMobil() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {aktifSoru.siklar.map((sik) => {
+              {aktifSoru.siklar.map((sik, sikIdx) => {
                 const secildi = secilenKod === sik.kod;
-                const kazandi = kazananKod === sik.kod;
+                const kazandi = kazananKod === sik.kod; // en çok oy alan şık
                 return (
                   <button
                     key={sik.kod}
+                    className="sik-btn sik-gecis"
                     type="button"
                     disabled={butonKilitli}
                     onClick={() => oyGonder(sik.kod)}
                     style={{
+                      animationDelay: `${0.12 + sikIdx * 0.1}s`,
                       padding: '1.1rem',
                       borderRadius: '12px',
                       border: `2px solid ${
@@ -211,10 +231,12 @@ export default function OylaMobil() {
                 : oylamaAktif
                   ? 'A veya B şıkkına dokunarak oy verin.'
                   : kazananKod
-                    ? `Oylama bitti. Seçilen şık: ${kazananKod}`
+                    ? kazananKod === 'ESIT'
+                      ? 'Oylama bitti. Oylar eşit.'
+                      : `Oylama bitti. En çok oy alan şık: ${kazananKod}`
                     : 'Oylamanın başlaması bekleniyor...'}
             </div>
-          </>
+          </React.Fragment>
         )}
       </div>
     </div>

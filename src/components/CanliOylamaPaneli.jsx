@@ -4,11 +4,7 @@ import { useOyun } from '../context/OyunContext';
 import { dinle } from '../utils/canliKanal';
 import { soundEngine } from '../utils/soundEngine';
 
-export default function CanliOylamaPaneli({
-  aktifSoru,
-  tamamlandi = false,
-  onSureBittiSecim
-}) {
+export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
   const { setAktifCanliSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla } = useOyun();
 
   const [oylar, setOylar] = useState({ A: 0, B: 0 });
@@ -79,28 +75,16 @@ export default function CanliOylamaPaneli({
           clearInterval(timer);
           setOylamaAktif(false);
 
+          // Sadece sonucu göster; odadaki mekanizmaya (çark, terminal vb.) dokunma.
+          // Beraberlikte doğru cevabı kendiliğinden seçmiyoruz.
           const mevcutOylar = oylarRef.current;
-          const dogruSik = aktifSoru.siklar.find(
-            (s) => s.metin.toUpperCase() === aktifSoru.dogruCevap.toUpperCase()
-          );
+          let sonucKod = 'ESIT';
+          if (mevcutOylar.A > mevcutOylar.B) sonucKod = 'A';
+          else if (mevcutOylar.B > mevcutOylar.A) sonucKod = 'B';
 
-          let secilenKod = 'A';
-          if (mevcutOylar.A > mevcutOylar.B) {
-            secilenKod = 'A';
-          } else if (mevcutOylar.B > mevcutOylar.A) {
-            secilenKod = 'B';
-          } else {
-            secilenKod = dogruSik ? dogruSik.kod : 'A';
-          }
-
-          setKazananKod(secilenKod);
-          setCanliOylamaDurumu({ aktif: false, kazananKod: secilenKod });
-          soruyuTelefonlaraYayinla(aktifSoru, false, secilenKod);
-
-          const secilenSik = aktifSoru.siklar.find((s) => s.kod === secilenKod);
-          if (secilenSik && onSureBittiSecim) {
-            onSureBittiSecim(secilenSik.metin);
-          }
+          setKazananKod(sonucKod);
+          setCanliOylamaDurumu({ aktif: false, kazananKod: sonucKod });
+          soruyuTelefonlaraYayinla(aktifSoru, false, sonucKod);
 
           return 0;
         }
@@ -110,13 +94,7 @@ export default function CanliOylamaPaneli({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [
-    oylamaAktif,
-    aktifSoru,
-    onSureBittiSecim,
-    setCanliOylamaDurumu,
-    soruyuTelefonlaraYayinla
-  ]);
+  }, [oylamaAktif, aktifSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla]);
 
   const oylamayiBaslat = () => {
     if (!aktifSoru) return;
@@ -211,6 +189,19 @@ export default function CanliOylamaPaneli({
         </button>
       </div>
 
+      {kazananKod === 'ESIT' && (
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.85rem',
+            color: 'var(--accent-cyan)',
+            textAlign: 'center'
+          }}
+        >
+          Oylar eşit (ya da oy yok) — sonuca siz karar verin.
+        </div>
+      )}
+
       {/* Tıklanabilir Olmayan 2 Şık (Sadece Oylama Sonucunu Gösterir) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         {aktifSoru.siklar.map((sik) => {
@@ -261,7 +252,12 @@ export default function CanliOylamaPaneli({
                   {sik.kod}
                 </span>
                 <span>{sik.metin}</span>
-                {seciliSonuc && <CheckCircle2 size={18} color="var(--status-success)" />}
+                {seciliSonuc && (
+                  <>
+                    <CheckCircle2 size={18} color="var(--status-success)" />
+                    <span style={{ fontSize: '0.72rem', opacity: 0.9 }}>EN ÇOK OY</span>
+                  </>
+                )}
               </div>
 
               <div

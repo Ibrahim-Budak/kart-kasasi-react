@@ -58,18 +58,6 @@ export default function Oda1() {
     });
   };
 
-  // Oylamada 15 sn bitince en çok oy alan şıkkın harf sayısını aktif çarka yazar
-  const handleOylamaSonucu = (secilenKelime) => {
-    if (aktifCarkIdx === -1) return;
-    const harfSayisi = secilenKelime.replace(/\s+/g, '').length % 10;
-    handleCarkDegistir(aktifCarkIdx, harfSayisi);
-    if (harfSayisi === HEDEF_CARKLAR[aktifCarkIdx]) {
-      soundEngine.dogruSesi();
-    } else {
-      soundEngine.hataSesi();
-    }
-  };
-
   return (
     <OdaLayout
       odaEtiketi="ODA 01 / 04 // CEVAPLARIN HARF SAYILARI"
@@ -161,7 +149,6 @@ export default function Oda1() {
         <CanliOylamaPaneli
           aktifSoru={aktifSoru}
           tamamlandi={oda1Tamam}
-          onSureBittiSecim={handleOylamaSonucu}
         />
       </div>
     </OdaLayout>

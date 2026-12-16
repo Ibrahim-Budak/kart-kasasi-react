@@ -284,7 +284,6 @@ export default function Oda4() {
         <CanliOylamaPaneli
           aktifSoru={tumModullerAktif ? null : sorular[aktifModulIdx]}
           tamamlandi={tumModullerAktif}
-          onSureBittiSecim={modulCevabiniIsle}
         />
       </div>
     </OdaLayout>

@@ -43,10 +43,6 @@ export default function Oda2() {
     navigate('/oda-3');
   }, [navigate, setGeriSayimAktif]);
 
-  const handleOylamaSonucu = (secilenMetin) => {
-    setHariciGonderim({ metin: secilenMetin, ts: Date.now() });
-  };
-
   return (
     <OdaLayout
       odaEtiketi="ODA 02 / 04 // SIRALI TERMİNAL SORULARI"
@@ -80,7 +76,6 @@ export default function Oda2() {
         <CanliOylamaPaneli
           aktifSoru={terminalSifreCozuldu ? null : sorular[aktifSoruIndex]}
           tamamlandi={terminalSifreCozuldu}
-          onSureBittiSecim={handleOylamaSonucu}
         />
       </div>
     </OdaLayout>
