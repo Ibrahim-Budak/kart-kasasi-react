@@ -10,7 +10,7 @@ export const ODA_SORU_HAVUZU = {
       hedefDeger: 4,
       siklar: [
         { kod: 'A', metin: 'PROP' },
-        { kod: 'B', metin: 'HOOK' }
+        { kod: 'B', metin: 'EFFECT' }
       ]
     },
     {
@@ -22,7 +22,7 @@ export const ODA_SORU_HAVUZU = {
       dogruCevap: 'KEY',
       hedefDeger: 3,
       siklar: [
-        { kod: 'A', metin: 'REF' },
+        { kod: 'A', metin: 'INDEX' },
         { kod: 'B', metin: 'KEY' }
       ]
     },
@@ -36,7 +36,7 @@ export const ODA_SORU_HAVUZU = {
       hedefDeger: 5,
       siklar: [
         { kod: 'A', metin: 'STATE' },
-        { kod: 'B', metin: 'ROUTE' }
+        { kod: 'B', metin: 'PROP' }
       ]
     }
   ],

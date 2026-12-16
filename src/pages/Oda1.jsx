@@ -1,9 +1,8 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Unlock, ArrowRight } from 'lucide-react';
+import { Lock, Unlock, ArrowRight, HelpCircle } from 'lucide-react';
 import OdaLayout from '../components/OdaLayout';
 import SifreCarki from '../components/SifreCarki';
-import IpucuListesi from '../components/IpucuListesi';
 import CanliOylamaPaneli from '../components/CanliOylamaPaneli';
 import { useOyun, HEDEF_CARKLAR } from '../context/OyunContext';
 import { ODA_SORU_HAVUZU } from '../utils/soruHavuzu';
@@ -104,6 +103,30 @@ export default function Oda1() {
           ))}
         </div>
 
+        {aktifSoru && !oda1Tamam && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.6rem',
+              padding: '1rem',
+              borderRadius: '10px',
+              background: 'rgba(8, 13, 22, 0.85)',
+              border: '1px solid var(--border-glow)',
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--accent-cyan)',
+              fontWeight: 700,
+              fontSize: '0.95rem',
+              lineHeight: 1.5
+            }}
+          >
+            <HelpCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>
+              Soru {aktifSoru.soruNo}/3: {aktifSoru.soru}
+            </span>
+          </div>
+        )}
+
         <div
           style={{
             borderTop: '1px solid rgba(255,255,255,0.1)',
@@ -140,11 +163,7 @@ export default function Oda1() {
         </div>
       </div>
 
-      <div className="panel-kutu">
-        <IpucuListesi
-          baslik="ODA 1 SORULARI"
-          ipuclari={sorular.map((s) => ({ id: s.id, metin: `Soru ${s.soruNo}: ${s.soru}` }))}
-        />
+      <div className="panel-kutu" style={{ justifyContent: 'center' }}>
 
         <CanliOylamaPaneli
           aktifSoru={aktifSoru}

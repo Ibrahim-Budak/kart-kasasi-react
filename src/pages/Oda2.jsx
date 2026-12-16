@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import OdaLayout from '../components/OdaLayout';
 import Terminal from '../components/Terminal';
 import GeriSayim from '../components/GeriSayim';
-import IpucuListesi from '../components/IpucuListesi';
 import CanliOylamaPaneli from '../components/CanliOylamaPaneli';
 import { useOyun } from '../context/OyunContext';
 import { ODA_SORU_HAVUZU } from '../utils/soruHavuzu';
@@ -67,11 +66,7 @@ export default function Oda2() {
         />
       </div>
 
-      <div className="panel-kutu">
-        <IpucuListesi
-          baslik="ODA 2 SORULARI"
-          ipuclari={sorular.map((s) => ({ id: s.id, metin: `Soru ${s.soruNo}: ${s.soru}` }))}
-        />
+      <div className="panel-kutu" style={{ justifyContent: 'center' }}>
 
         <CanliOylamaPaneli
           aktifSoru={terminalSifreCozuldu ? null : sorular[aktifSoruIndex]}

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Cpu, CheckCircle2, Lock, Vault, Send } from 'lucide-react';
 import OdaLayout from '../components/OdaLayout';
-import IpucuListesi from '../components/IpucuListesi';
 import CanliOylamaPaneli from '../components/CanliOylamaPaneli';
 import { useOyun } from '../context/OyunContext';
 import { ODA_SORU_HAVUZU } from '../utils/soruHavuzu';
@@ -272,14 +271,7 @@ export default function Oda4() {
         )}
       </div>
 
-      <div className="panel-kutu">
-        <IpucuListesi
-          baslik="ODA 4 MODÜL SORULARI"
-          ipuclari={sorular.map((s) => ({
-            id: s.id,
-            metin: `Modül 0${s.soruNo}: ${s.soru}`
-          }))}
-        />
+      <div className="panel-kutu" style={{ justifyContent: 'center' }}>
 
         <CanliOylamaPaneli
           aktifSoru={tumModullerAktif ? null : sorular[aktifModulIdx]}

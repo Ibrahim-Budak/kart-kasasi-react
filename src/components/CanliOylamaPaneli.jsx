@@ -114,7 +114,7 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
     return (
       <div
         style={{
-          marginTop: '1.25rem',
+          width: '100%',
           padding: '1rem',
           borderRadius: '10px',
           background: 'rgba(0, 230, 118, 0.1)',
@@ -134,7 +134,7 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
   return (
     <div
       style={{
-        marginTop: '1.25rem',
+        width: '100%',
         padding: '1.1rem',
         borderRadius: '12px',
         background: 'rgba(6, 11, 20, 0.9)',

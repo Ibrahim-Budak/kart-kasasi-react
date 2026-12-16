@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Send } from 'lucide-react';
 import OdaLayout from '../components/OdaLayout';
 import DisliMekanigi from '../components/DisliMekanigi';
-import IpucuListesi from '../components/IpucuListesi';
 import CanliOylamaPaneli from '../components/CanliOylamaPaneli';
 import { useYetki } from '../context/YetkiContext';
 import { useOyun } from '../context/OyunContext';
@@ -230,11 +229,7 @@ export default function Oda3() {
         )}
       </div>
 
-      <div className="panel-kutu">
-        <IpucuListesi
-          baslik="ODA 3 SORULARI"
-          ipuclari={sorular.map((s) => ({ id: s.id, metin: `Soru ${s.soruNo}: ${s.soru}` }))}
-        />
+      <div className="panel-kutu" style={{ justifyContent: 'center' }}>
 
         <CanliOylamaPaneli
           aktifSoru={aktifSoru}
