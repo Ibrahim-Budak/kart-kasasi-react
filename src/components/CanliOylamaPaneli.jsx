@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, RotateCcw, Users, CheckCircle2, Clock } from 'lucide-react';
-import { useOyun, SABIT_OTURUM_KODU, KANAL_ONEK } from '../context/OyunContext';
+import { useOyun } from '../context/OyunContext';
+import { dinle } from '../utils/canliKanal';
 import { soundEngine } from '../utils/soundEngine';
 
 export default function CanliOylamaPaneli({
@@ -15,15 +16,27 @@ export default function CanliOylamaPaneli({
   const [kalanSn, setKalanSn] = useState(15);
   const [kazananKod, setKazananKod] = useState(null);
   const oylarRef = useRef({ A: 0, B: 0 });
+  const oyHaritasiRef = useRef({}); // cihazId -> şık (her telefon en fazla 1 oy)
+  const oylamaAktifRef = useRef(false);
+  const soruIdRef = useRef(null);
 
   useEffect(() => {
     oylarRef.current = oylar;
   }, [oylar]);
 
+  useEffect(() => {
+    oylamaAktifRef.current = oylamaAktif;
+  }, [oylamaAktif]);
+
+  useEffect(() => {
+    soruIdRef.current = aktifSoru?.id || null;
+  }, [aktifSoru]);
+
   // Soru değiştiğinde oylamayı sıfırla ve telefonlara yeni soruyu gönder
   useEffect(() => {
     setOylar({ A: 0, B: 0 });
     oylarRef.current = { A: 0, B: 0 };
+    oyHaritasiRef.current = {};
     setOylamaAktif(false);
     setKalanSn(15);
     setKazananKod(null);
@@ -41,38 +54,19 @@ export default function CanliOylamaPaneli({
 
   // Telefonlardan gelen oyları dinle
   useEffect(() => {
-    const channelName = `${KANAL_ONEK}-${SABIT_OTURUM_KODU}`;
-    let bc;
-    try {
-      bc = new BroadcastChannel(channelName);
-      bc.onmessage = (ev) => {
-        if (ev.data?.tip === 'OY_VER' && (ev.data.kod === 'A' || ev.data.kod === 'B')) {
-          setOylar((prev) => ({
-            ...prev,
-            [ev.data.kod]: prev[ev.data.kod] + 1
-          }));
-        }
-      };
-    } catch (_) {}
+    return dinle('oy', (icerik) => {
+      if (!icerik || icerik.tip !== 'OY_VER') return;
+      if (icerik.kod !== 'A' && icerik.kod !== 'B') return;
+      if (!oylamaAktifRef.current || icerik.soruId !== soruIdRef.current) return;
 
-    const es = new EventSource(`https://ntfy.sh/${channelName}-oy/sse`);
-    es.onmessage = (event) => {
-      try {
-        const parsed = JSON.parse(event.data);
-        const icerik = JSON.parse(parsed.message || '{}');
-        if (icerik.tip === 'OY_VER' && (icerik.kod === 'A' || icerik.kod === 'B')) {
-          setOylar((prev) => ({
-            ...prev,
-            [icerik.kod]: prev[icerik.kod] + 1
-          }));
-        }
-      } catch (_) {}
-    };
-
-    return () => {
-      if (bc) bc.close();
-      es.close();
-    };
+      const cihaz = icerik.cihaz || Math.random().toString(36);
+      oyHaritasiRef.current[cihaz] = icerik.kod;
+      const harita = Object.values(oyHaritasiRef.current);
+      setOylar({
+        A: harita.filter((k) => k === 'A').length,
+        B: harita.filter((k) => k === 'B').length
+      });
+    });
   }, []);
 
   // 15 saniyelik oylama sayacı
@@ -128,8 +122,10 @@ export default function CanliOylamaPaneli({
     if (!aktifSoru) return;
     setOylar({ A: 0, B: 0 });
     oylarRef.current = { A: 0, B: 0 };
+    oyHaritasiRef.current = {};
     setKazananKod(null);
     setKalanSn(15);
+    oylamaAktifRef.current = true;
     setOylamaAktif(true);
     setCanliOylamaDurumu({ aktif: true, kazananKod: null });
     soundEngine.sistemBaslat();

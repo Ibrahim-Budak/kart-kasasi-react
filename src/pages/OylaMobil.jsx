@@ -1,106 +1,99 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Smartphone } from 'lucide-react';
-import { SABIT_OTURUM_KODU, KANAL_ONEK } from '../context/OyunContext';
+import { SABIT_OTURUM_KODU } from '../context/OyunContext';
+import {
+  dinle,
+  baglantiDinle,
+  merhabaDe,
+  oyGonder as kanalOyGonder,
+  kanalYapilandirildi
+} from '../utils/canliKanal';
+
+function cihazIdAl() {
+  try {
+    let id = localStorage.getItem('oyla_cihaz_id');
+    if (!id) {
+      id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('oyla_cihaz_id', id);
+    }
+    return id;
+  } catch (_) {
+    return Math.random().toString(36).slice(2);
+  }
+}
 
 export default function OylaMobil() {
   const [searchParams] = useSearchParams();
   const oturumKodu = (searchParams.get('s') || SABIT_OTURUM_KODU).toUpperCase();
 
   const [aktifSoru, setAktifSoru] = useState(null);
+  const [oylamaAktif, setOylamaAktif] = useState(false);
   const [oyVerilenSoruId, setOyVerilenSoruId] = useState(null);
   const [secilenKod, setSecilenKod] = useState(null);
   const [kazananKod, setKazananKod] = useState(null);
+  const [baglanti, setBaglanti] = useState('BAGLANIYOR');
+
+  const cihazId = useRef(cihazIdAl());
+  const oncekiSoruId = useRef(null);
+  const oncekiAktif = useRef(false);
 
   useEffect(() => {
+    if (!kanalYapilandirildi) return undefined;
+
     const veriyiIsle = (data) => {
       if (!data?.soru) return;
-      setAktifSoru((onceki) => {
-        if (!onceki || onceki.id !== data.soru.id) {
-          setOyVerilenSoruId(null);
-          setSecilenKod(null);
-        }
-        return data.soru;
-      });
-      if (data.tip === 'SORU_YAYINLA' && data.oylamaAktif) {
-        setKazananKod(null);
+      const yeniAktif = Boolean(data.oylamaAktif);
+
+      // Yeni soru ya da yeni oylama turu başladıysa önceki oyu sıfırla
+      if (oncekiSoruId.current !== data.soru.id || (yeniAktif && !oncekiAktif.current)) {
         setOyVerilenSoruId(null);
         setSecilenKod(null);
-      } else if (data.tip === 'OYLAMA_BITTI') {
-        setKazananKod(data.kazananKod || null);
       }
+      oncekiSoruId.current = data.soru.id;
+      oncekiAktif.current = yeniAktif;
+
+      setAktifSoru(data.soru);
+      setOylamaAktif(yeniAktif);
+      setKazananKod(data.tip === 'OYLAMA_BITTI' ? data.kazananKod || null : null);
     };
 
-    try {
-      const kayitli = localStorage.getItem(`oyla_state_${oturumKodu}`);
-      if (kayitli) {
-        veriyiIsle(JSON.parse(kayitli));
-      }
-    } catch (_) {}
+    const kapatDurum = dinle('durum', veriyiIsle);
+    const kapatBaglanti = baglantiDinle((durum) => {
+      setBaglanti(durum);
+      // Bağlanır bağlanmaz sunum ekranından güncel soruyu iste
+      if (durum === 'BAGLI') merhabaDe();
+    });
 
-    const channelName = `${KANAL_ONEK}-${oturumKodu}`;
-    let bc;
-    try {
-      bc = new BroadcastChannel(channelName);
-      bc.onmessage = (ev) => veriyiIsle(ev.data);
-    } catch (_) {}
-
-    const es = new EventSource(`https://ntfy.sh/${channelName}-soru/sse`);
-    es.onmessage = (event) => {
-      try {
-        const parsed = JSON.parse(event.data);
-        const icerik = JSON.parse(parsed.message || '{}');
-        veriyiIsle(icerik);
-      } catch (_) {}
-    };
-
-    // ntfy son mesajı hemen yakalamak için poll yedeği
-    const poll = setInterval(() => {
-      fetch(`https://ntfy.sh/${channelName}-soru/json?poll=1&since=2m`)
-        .then((r) => r.text())
-        .then((txt) => {
-          const satirlar = txt.trim().split('\n').filter(Boolean);
-          if (!satirlar.length) return;
-          const sonSatir = JSON.parse(satirlar[satirlar.length - 1]);
-          const icerik = JSON.parse(sonSatir.message || '{}');
-          veriyiIsle(icerik);
-        })
-        .catch(() => {});
-    }, 2500);
+    // Sunum ekranı o an kapalı/yavaşsa tekrar sor
+    const tekrar = setInterval(() => {
+      if (!oncekiSoruId.current) merhabaDe();
+    }, 3000);
 
     return () => {
-      clearInterval(poll);
-      if (bc) bc.close();
-      es.close();
+      clearInterval(tekrar);
+      kapatDurum();
+      kapatBaglanti();
     };
   }, [oturumKodu]);
 
   const oyGonder = (kod) => {
-    if (!aktifSoru || oyVerilenSoruId === aktifSoru.id) return;
+    if (!aktifSoru || !oylamaAktif || oyVerilenSoruId === aktifSoru.id) return;
 
     setOyVerilenSoruId(aktifSoru.id);
     setSecilenKod(kod);
 
-    const payload = {
+    kanalOyGonder({
       tip: 'OY_VER',
       oturum: oturumKodu,
       soruId: aktifSoru.id,
-      kod
-    };
-
-    try {
-      const bc = new BroadcastChannel(`${KANAL_ONEK}-${oturumKodu}`);
-      bc.postMessage(payload);
-      bc.close();
-    } catch (_) {}
-
-    fetch(`https://ntfy.sh/${KANAL_ONEK}-${oturumKodu}-oy`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }).catch(() => {});
+      kod,
+      cihaz: cihazId.current
+    });
   };
 
-  const buSoruyaOyVerildi = aktifSoru && oyVerilenSoruId === aktifSoru.id;
+  const buSoruyaOyVerildi = Boolean(aktifSoru && oyVerilenSoruId === aktifSoru.id);
+  const butonKilitli = buSoruyaOyVerildi || !oylamaAktif;
 
   return (
     <div
@@ -142,12 +135,21 @@ export default function OylaMobil() {
             <Smartphone size={16} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
             CANLI SORU EKRANI
           </span>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            {oturumKodu}
+          <span
+            style={{
+              fontSize: '0.78rem',
+              color: baglanti === 'BAGLI' ? 'var(--status-success)' : 'var(--text-secondary)'
+            }}
+          >
+            ● {baglanti === 'BAGLI' ? 'Bağlı' : baglanti === 'HATA' ? 'Bağlantı yok' : 'Bağlanıyor'}
           </span>
         </div>
 
-        {!aktifSoru ? (
+        {!kanalYapilandirildi ? (
+          <div style={{ textAlign: 'center', padding: '1.5rem 0', color: 'var(--status-danger, #ff5252)' }}>
+            Canlı bağlantı ayarı eksik (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
+          </div>
+        ) : !aktifSoru ? (
           <div style={{ textAlign: 'center', padding: '1.5rem 0', color: 'var(--text-secondary)' }}>
             İlk sorunun açılması bekleniyor...
           </div>
@@ -170,7 +172,7 @@ export default function OylaMobil() {
                   <button
                     key={sik.kod}
                     type="button"
-                    disabled={buSoruyaOyVerildi}
+                    disabled={butonKilitli}
                     onClick={() => oyGonder(sik.kod)}
                     style={{
                       padding: '1.1rem',
@@ -188,7 +190,8 @@ export default function OylaMobil() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      cursor: buSoruyaOyVerildi ? 'default' : 'pointer'
+                      cursor: butonKilitli ? 'default' : 'pointer',
+                      opacity: !oylamaAktif && !buSoruyaOyVerildi && !kazananKod ? 0.6 : 1
                     }}
                   >
                     <span>
@@ -205,7 +208,11 @@ export default function OylaMobil() {
             <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
               {buSoruyaOyVerildi
                 ? `Oyunuz alındı (${secilenKod}). Sıradaki soruya geçildiğinde şıklar otomatik değişir.`
-                : 'A veya B şıkkına dokunarak oy verin.'}
+                : oylamaAktif
+                  ? 'A veya B şıkkına dokunarak oy verin.'
+                  : kazananKod
+                    ? `Oylama bitti. Seçilen şık: ${kazananKod}`
+                    : 'Oylamanın başlaması bekleniyor...'}
             </div>
           </>
         )}

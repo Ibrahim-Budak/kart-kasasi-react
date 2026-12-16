@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { soundEngine } from '../utils/soundEngine';
 import { useYetki } from './YetkiContext';
+import { durumYayinla, kanaliBaslat } from '../utils/canliKanal';
 
 const OyunContext = createContext(null);
 
@@ -40,26 +41,20 @@ export function OyunProvider({ children }) {
   const [egitmenPaneliAcik, setEgitmenPaneliAcik] = useState(false);
 
   const soruyuTelefonlaraYayinla = useCallback((soru, aktif = false, kazananKod = null) => {
-    const payload = {
+    // Doğru cevabı telefonlara göndermiyoruz (öğrenciler görmesin)
+    const { id, baslik, soru: metin, siklar } = soru;
+    durumYayinla({
       tip: kazananKod ? 'OYLAMA_BITTI' : 'SORU_YAYINLA',
       oturum: SABIT_OTURUM_KODU,
-      soru,
+      soru: { id, baslik, soru: metin, siklar },
       oylamaAktif: aktif,
       kazananKod,
       zaman: Date.now()
-    };
+    });
+  }, []);
 
-    try {
-      localStorage.setItem(`oyla_state_${SABIT_OTURUM_KODU}`, JSON.stringify(payload));
-      const bc = new BroadcastChannel(`${KANAL_ONEK}-${SABIT_OTURUM_KODU}`);
-      bc.postMessage(payload);
-      bc.close();
-    } catch (_) {}
-
-    fetch(`https://ntfy.sh/${KANAL_ONEK}-${SABIT_OTURUM_KODU}-soru`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }).catch(() => {});
+  useEffect(() => {
+    kanaliBaslat();
   }, []);
 
   useEffect(() => {
