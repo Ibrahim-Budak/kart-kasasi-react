@@ -210,8 +210,8 @@ export default function CanliOylamaPaneli({ aktifSoru, tamamlandi = false }) {
           const seciliSonuc = kazananKod === sik.kod;
           const dogruMu =
             seciliSonuc && sik.metin.toUpperCase() === aktifSoru.dogruCevap.toUpperCase();
-          const sonucRenk = dogruMu ? sonucRenk : '#ff5252';
-          const sonucArka = dogruMu ? sonucArka : 'rgba(255, 82, 82, 0.18)';
+          const sonucRenk = dogruMu ? 'var(--status-success)' : '#ff5252';
+          const sonucArka = dogruMu ? 'rgba(0, 230, 118, 0.18)' : 'rgba(255, 82, 82, 0.18)';
 
           return (
             <div
