@@ -1,0 +1,287 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, RotateCcw, Users, CheckCircle2, Clock } from 'lucide-react';
+import { useOyun, SABIT_OTURUM_KODU, KANAL_ONEK } from '../context/OyunContext';
+import { soundEngine } from '../utils/soundEngine';
+
+export default function CanliOylamaPaneli({
+  aktifSoru,
+  tamamlandi = false,
+  onSureBittiSecim
+}) {
+  const { setAktifCanliSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla } = useOyun();
+
+  const [oylar, setOylar] = useState({ A: 0, B: 0 });
+  const [oylamaAktif, setOylamaAktif] = useState(false);
+  const [kalanSn, setKalanSn] = useState(15);
+  const [kazananKod, setKazananKod] = useState(null);
+  const oylarRef = useRef({ A: 0, B: 0 });
+
+  useEffect(() => {
+    oylarRef.current = oylar;
+  }, [oylar]);
+
+  // Soru değiştiğinde oylamayı sıfırla ve telefonlara yeni soruyu gönder
+  useEffect(() => {
+    setOylar({ A: 0, B: 0 });
+    oylarRef.current = { A: 0, B: 0 };
+    setOylamaAktif(false);
+    setKalanSn(15);
+    setKazananKod(null);
+
+    if (!aktifSoru) {
+      setAktifCanliSoru(null);
+      setCanliOylamaDurumu({ aktif: false, kazananKod: null });
+      return;
+    }
+
+    setAktifCanliSoru(aktifSoru);
+    setCanliOylamaDurumu({ aktif: false, kazananKod: null });
+    soruyuTelefonlaraYayinla(aktifSoru, false, null);
+  }, [aktifSoru, setAktifCanliSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla]);
+
+  // Telefonlardan gelen oyları dinle
+  useEffect(() => {
+    const channelName = `${KANAL_ONEK}-${SABIT_OTURUM_KODU}`;
+    let bc;
+    try {
+      bc = new BroadcastChannel(channelName);
+      bc.onmessage = (ev) => {
+        if (ev.data?.tip === 'OY_VER' && (ev.data.kod === 'A' || ev.data.kod === 'B')) {
+          setOylar((prev) => ({
+            ...prev,
+            [ev.data.kod]: prev[ev.data.kod] + 1
+          }));
+        }
+      };
+    } catch (_) {}
+
+    const es = new EventSource(`https://ntfy.sh/${channelName}-oy/sse`);
+    es.onmessage = (event) => {
+      try {
+        const parsed = JSON.parse(event.data);
+        const icerik = JSON.parse(parsed.message || '{}');
+        if (icerik.tip === 'OY_VER' && (icerik.kod === 'A' || icerik.kod === 'B')) {
+          setOylar((prev) => ({
+            ...prev,
+            [icerik.kod]: prev[icerik.kod] + 1
+          }));
+        }
+      } catch (_) {}
+    };
+
+    return () => {
+      if (bc) bc.close();
+      es.close();
+    };
+  }, []);
+
+  // 15 saniyelik oylama sayacı
+  useEffect(() => {
+    if (!oylamaAktif || !aktifSoru) return;
+
+    const timer = setInterval(() => {
+      setKalanSn((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          setOylamaAktif(false);
+
+          const mevcutOylar = oylarRef.current;
+          const dogruSik = aktifSoru.siklar.find(
+            (s) => s.metin.toUpperCase() === aktifSoru.dogruCevap.toUpperCase()
+          );
+
+          let secilenKod = 'A';
+          if (mevcutOylar.A > mevcutOylar.B) {
+            secilenKod = 'A';
+          } else if (mevcutOylar.B > mevcutOylar.A) {
+            secilenKod = 'B';
+          } else {
+            secilenKod = dogruSik ? dogruSik.kod : 'A';
+          }
+
+          setKazananKod(secilenKod);
+          setCanliOylamaDurumu({ aktif: false, kazananKod: secilenKod });
+          soruyuTelefonlaraYayinla(aktifSoru, false, secilenKod);
+
+          const secilenSik = aktifSoru.siklar.find((s) => s.kod === secilenKod);
+          if (secilenSik && onSureBittiSecim) {
+            onSureBittiSecim(secilenSik.metin);
+          }
+
+          return 0;
+        }
+        soundEngine.geriSayimSesi();
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [
+    oylamaAktif,
+    aktifSoru,
+    onSureBittiSecim,
+    setCanliOylamaDurumu,
+    soruyuTelefonlaraYayinla
+  ]);
+
+  const oylamayiBaslat = () => {
+    if (!aktifSoru) return;
+    setOylar({ A: 0, B: 0 });
+    oylarRef.current = { A: 0, B: 0 };
+    setKazananKod(null);
+    setKalanSn(15);
+    setOylamaAktif(true);
+    setCanliOylamaDurumu({ aktif: true, kazananKod: null });
+    soundEngine.sistemBaslat();
+    soruyuTelefonlaraYayinla(aktifSoru, true, null);
+  };
+
+  if (tamamlandi || !aktifSoru) {
+    return (
+      <div
+        style={{
+          marginTop: '1.25rem',
+          padding: '1rem',
+          borderRadius: '10px',
+          background: 'rgba(0, 230, 118, 0.1)',
+          border: '1px solid var(--status-success)',
+          fontFamily: 'var(--font-mono)',
+          color: 'var(--status-success)',
+          fontSize: '0.92rem'
+        }}
+      >
+        ✓ Bu odadaki sorular tamamlandı.
+      </div>
+    );
+  }
+
+  const toplamOy = oylar.A + oylar.B;
+
+  return (
+    <div
+      style={{
+        marginTop: '1.25rem',
+        padding: '1.1rem',
+        borderRadius: '12px',
+        background: 'rgba(6, 11, 20, 0.9)',
+        border: '1px solid var(--border-glow)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.9rem'
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem',
+          flexWrap: 'wrap'
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.84rem',
+            color: 'var(--accent-cyan)',
+            fontWeight: 700
+          }}
+        >
+          {aktifSoru.baslik} • <Users size={14} style={{ verticalAlign: 'middle' }} /> {toplamOy} Oy
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-kucuk btn-basari"
+          onClick={oylamayiBaslat}
+          disabled={oylamaAktif}
+        >
+          {oylamaAktif ? (
+            <>
+              <Clock size={15} />
+              <span>OYLAMA: {kalanSn} SN</span>
+            </>
+          ) : kazananKod ? (
+            <>
+              <RotateCcw size={15} />
+              <span>15 SN TEKRAR OYLA</span>
+            </>
+          ) : (
+            <>
+              <Play size={15} />
+              <span>15 SN OYLAMA BAŞLAT</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Tıklanabilir Olmayan 2 Şık (Sadece Oylama Sonucunu Gösterir) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        {aktifSoru.siklar.map((sik) => {
+          const oySayisi = oylar[sik.kod] || 0;
+          const yuzde = toplamOy > 0 ? Math.round((oySayisi / toplamOy) * 100) : 0;
+          const seciliSonuc = kazananKod === sik.kod;
+
+          return (
+            <div
+              key={sik.kod}
+              style={{
+                padding: '0.75rem 0.95rem',
+                borderRadius: '8px',
+                border: `2px solid ${
+                  seciliSonuc ? 'var(--status-success)' : 'rgba(0, 168, 255, 0.3)'
+                }`,
+                background: seciliSonuc
+                  ? 'rgba(0, 230, 118, 0.18)'
+                  : 'rgba(17, 27, 43, 0.85)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+                transition: 'all 0.25s ease'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 700,
+                  fontSize: '0.95rem',
+                  color: seciliSonuc ? 'var(--status-success)' : '#f8fafc'
+                }}
+              >
+                <span
+                  style={{
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '5px',
+                    background: seciliSonuc
+                      ? 'var(--status-success)'
+                      : 'rgba(0, 240, 255, 0.15)',
+                    color: seciliSonuc ? '#040810' : 'var(--accent-cyan)'
+                  }}
+                >
+                  {sik.kod}
+                </span>
+                <span>{sik.metin}</span>
+                {seciliSonuc && <CheckCircle2 size={18} color="var(--status-success)" />}
+              </div>
+
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  color: seciliSonuc ? 'var(--status-success)' : 'var(--accent-cyan)'
+                }}
+              >
+                {oySayisi} oy (%{yuzde})
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
