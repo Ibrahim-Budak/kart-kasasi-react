@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { soundEngine } from '../utils/soundEngine';
 import { useYetki } from './YetkiContext';
 
@@ -6,6 +6,8 @@ const OyunContext = createContext(null);
 
 export const BASLANGIC_CARKLAR = [0, 0, 0];
 export const HEDEF_CARKLAR = [4, 3, 5];
+export const SABIT_OTURUM_KODU = 'KARTKASASI';
+export const KANAL_ONEK = 'kart-kasasi-oyla-2026';
 
 export function OyunProvider({ children }) {
   const { yetkiAyarla } = useYetki();
@@ -27,9 +29,38 @@ export function OyunProvider({ children }) {
 
   const [bulunanKart, setBulunanKart] = useState(null);
 
+  const [aktifCanliSoru, setAktifCanliSoru] = useState(null);
+  const [canliOylamaDurumu, setCanliOylamaDurumu] = useState({
+    aktif: false,
+    kazananKod: null
+  });
+
   const [toplananIpuclari, setToplananIpuclari] = useState([]);
   const [ipucuModaliAcik, setIpucuModaliAcik] = useState(false);
   const [egitmenPaneliAcik, setEgitmenPaneliAcik] = useState(false);
+
+  const soruyuTelefonlaraYayinla = useCallback((soru, aktif = false, kazananKod = null) => {
+    const payload = {
+      tip: kazananKod ? 'OYLAMA_BITTI' : 'SORU_YAYINLA',
+      oturum: SABIT_OTURUM_KODU,
+      soru,
+      oylamaAktif: aktif,
+      kazananKod,
+      zaman: Date.now()
+    };
+
+    try {
+      localStorage.setItem(`oyla_state_${SABIT_OTURUM_KODU}`, JSON.stringify(payload));
+      const bc = new BroadcastChannel(`${KANAL_ONEK}-${SABIT_OTURUM_KODU}`);
+      bc.postMessage(payload);
+      bc.close();
+    } catch (_) {}
+
+    fetch(`https://ntfy.sh/${KANAL_ONEK}-${SABIT_OTURUM_KODU}-soru`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     soundEngine.setEnabled(sesAcik);
@@ -59,7 +90,7 @@ export function OyunProvider({ children }) {
     ipucuEkle({
       id: 'ipucu-hikaye',
       oda: 'Senaryo',
-      metin: 'Hocanın seçtiği iskambil kartı kasada saklı. 4 odayı tamamlayıp kasaya ulaşın ve kartı şifre olarak girip çıkarın.'
+      metin: 'Seçilen iskambil kartı kasada saklı. 4 odayı geçip kasaya ulaşın ve kartı şifre olarak girip çıkarın.'
     });
   };
 
@@ -75,6 +106,8 @@ export function OyunProvider({ children }) {
     setGeriSayimAktif(false);
     setKalanSaniye(5);
     setBulunanKart(null);
+    setAktifCanliSoru(null);
+    setCanliOylamaDurumu({ aktif: false, kazananKod: null });
     setToplananIpuclari([]);
     yetkiAyarla('Misafir');
   };
@@ -106,6 +139,11 @@ export function OyunProvider({ children }) {
         setKalanSaniye,
         bulunanKart,
         setBulunanKart,
+        aktifCanliSoru,
+        setAktifCanliSoru,
+        canliOylamaDurumu,
+        setCanliOylamaDurumu,
+        soruyuTelefonlaraYayinla,
         toplananIpuclari,
         ipucuEkle,
         ipucuModaliAcik,

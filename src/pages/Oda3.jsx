@@ -18,9 +18,10 @@ export default function Oda3() {
   const sorular = ODA_SORU_HAVUZU.oda3;
 
   const [aktifSoruIdx, setAktifSoruIdx] = useState(0);
+  const [sorularTamam, setSorularTamam] = useState(false);
   const [cevapGirdisi, setCevapGirdisi] = useState('');
   const [durumMesaji, setDurumMesaji] = useState(
-    '1. soruyu yanıtlayarak Dış Dişlinin kilidini açın.'
+    '1. soruyu yanıtlayarak 1. Dişlinin kilidini açın.'
   );
   const [hataDurumu, setHataDurumu] = useState(false);
 
@@ -60,11 +61,10 @@ export default function Oda3() {
     );
   }, []);
 
-  const tumKilitlerAcik = disliler.every((d) => d.kilitAcik);
-  const aktifSoru = !tumKilitlerAcik ? sorular[aktifSoruIdx] : null;
+  const aktifSoru = !sorularTamam ? sorular[aktifSoruIdx] : null;
 
   const cevabiIsle = (hamCevap) => {
-    if (!aktifSoru) return;
+    if (sorularTamam || !aktifSoru) return;
     const temiz = String(hamCevap || '').trim().toUpperCase();
     if (!temiz) {
       soundEngine.hataSesi();
@@ -94,8 +94,9 @@ export default function Oda3() {
           `✓ Soru ${aktifSoru.soruNo} doğru! ${aktifSoru.soruNo}. dişlinin kilidi açıldı.`
         );
       } else {
+        setSorularTamam(true);
         setDurumMesaji(
-          '✓ Tüm dişlilerin kilidi açıldı! Dişlileri doğru açılara döndürerek hizalayın.'
+          '✓ 3 sorunun tamamı doğru! 3 dişlinin de kilidi açıldı; dişlileri hizalayın.'
         );
       }
     } else {
@@ -160,8 +161,8 @@ export default function Oda3() {
             }}
           >
             {aktifSoru
-              ? `Soru ${aktifSoru.soruNo}: ${aktifSoru.soru}`
-              : 'Tüm dişli kilitleri açıldı! Dişlileri doğru konumlarına hizalayın.'}
+              ? `Soru ${aktifSoru.soruNo}/3: ${aktifSoru.soru}`
+              : 'Tüm sorular (3/3) tamamlandı! Dişlileri hizalayın.'}
           </div>
 
           <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
@@ -177,7 +178,7 @@ export default function Oda3() {
               placeholder={
                 aktifSoru
                   ? `${aktifSoru.soruNo}. sorunun cevabını yazın...`
-                  : 'Tüm kilitler açıldı'
+                  : '3 soru tamamlandı'
               }
               disabled={!aktifSoru}
             />
@@ -237,7 +238,7 @@ export default function Oda3() {
 
         <CanliOylamaPaneli
           aktifSoru={aktifSoru}
-          tamamlandi={tumKilitlerAcik}
+          tamamlandi={sorularTamam}
           onSureBittiSecim={cevabiIsle}
         />
       </div>

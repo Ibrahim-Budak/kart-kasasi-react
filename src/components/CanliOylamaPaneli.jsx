@@ -1,43 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { QrCode, Play, RotateCcw, Users, CheckCircle2, Clock } from 'lucide-react';
+import { Play, RotateCcw, Users, CheckCircle2, Clock } from 'lucide-react';
+import { useOyun, SABIT_OTURUM_KODU, KANAL_ONEK } from '../context/OyunContext';
 import { soundEngine } from '../utils/soundEngine';
-
-const KANAL_ONEK = 'kart-kasasi-oyla-2026';
 
 export default function CanliOylamaPaneli({
   aktifSoru,
   tamamlandi = false,
   onSureBittiSecim
 }) {
-  const [oturumKodu] = useState(() => {
-    const kayitli = sessionStorage.getItem('oyla_oturum');
-    if (kayitli) return kayitli;
-    const yeni = Math.random().toString(36).substring(2, 7).toUpperCase();
-    sessionStorage.setItem('oyla_oturum', yeni);
-    return yeni;
-  });
+  const { setAktifCanliSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla } = useOyun();
 
   const [oylar, setOylar] = useState({ A: 0, B: 0 });
   const [oylamaAktif, setOylamaAktif] = useState(false);
   const [kalanSn, setKalanSn] = useState(15);
   const [kazananKod, setKazananKod] = useState(null);
-  const [qrBuyuk, setQrBuyuk] = useState(false);
   const oylarRef = useRef({ A: 0, B: 0 });
 
   useEffect(() => {
     oylarRef.current = oylar;
   }, [oylar]);
 
-  const oylaUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/oyla?s=${oturumKodu}`
-      : `/oyla?s=${oturumKodu}`;
-
-  const qrGorselUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-    oylaUrl
-  )}`;
-
-  // Aktif soru değiştiğinde oylamayı sıfırla ve telefonlara yeni soruyu yayınla
+  // Soru değiştiğinde oylamayı sıfırla ve telefonlara yeni soruyu gönder
   useEffect(() => {
     setOylar({ A: 0, B: 0 });
     oylarRef.current = { A: 0, B: 0 };
@@ -45,33 +28,20 @@ export default function CanliOylamaPaneli({
     setKalanSn(15);
     setKazananKod(null);
 
-    if (!aktifSoru) return;
+    if (!aktifSoru) {
+      setAktifCanliSoru(null);
+      setCanliOylamaDurumu({ aktif: false, kazananKod: null });
+      return;
+    }
 
-    const payload = {
-      tip: 'SORU_YAYINLA',
-      oturum: oturumKodu,
-      soru: aktifSoru,
-      oylamaAktif: false,
-      kalanSn: 15,
-      zaman: Date.now()
-    };
+    setAktifCanliSoru(aktifSoru);
+    setCanliOylamaDurumu({ aktif: false, kazananKod: null });
+    soruyuTelefonlaraYayinla(aktifSoru, false, null);
+  }, [aktifSoru, setAktifCanliSoru, setCanliOylamaDurumu, soruyuTelefonlaraYayinla]);
 
-    try {
-      localStorage.setItem(`oyla_state_${oturumKodu}`, JSON.stringify(payload));
-      const bc = new BroadcastChannel(`${KANAL_ONEK}-${oturumKodu}`);
-      bc.postMessage(payload);
-      bc.close();
-    } catch (_) {}
-
-    fetch(`https://ntfy.sh/${KANAL_ONEK}-${oturumKodu}-soru`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }).catch(() => {});
-  }, [aktifSoru, oturumKodu]);
-
-  // Telefonlardan gelen oyları dinle (hem yerel sekme/cihaz hem uzak telefonlar)
+  // Telefonlardan gelen oyları dinle
   useEffect(() => {
-    const channelName = `${KANAL_ONEK}-${oturumKodu}`;
+    const channelName = `${KANAL_ONEK}-${SABIT_OTURUM_KODU}`;
     let bc;
     try {
       bc = new BroadcastChannel(channelName);
@@ -103,7 +73,7 @@ export default function CanliOylamaPaneli({
       if (bc) bc.close();
       es.close();
     };
-  }, [oturumKodu]);
+  }, []);
 
   // 15 saniyelik oylama sayacı
   useEffect(() => {
@@ -130,24 +100,10 @@ export default function CanliOylamaPaneli({
           }
 
           setKazananKod(secilenKod);
+          setCanliOylamaDurumu({ aktif: false, kazananKod: secilenKod });
+          soruyuTelefonlaraYayinla(aktifSoru, false, secilenKod);
+
           const secilenSik = aktifSoru.siklar.find((s) => s.kod === secilenKod);
-
-          // Telefonlara oylamanın bittiğini bildir
-          const bitisPayload = {
-            tip: 'OYLAMA_BITTI',
-            oturum: oturumKodu,
-            soru: aktifSoru,
-            oylamaAktif: false,
-            kazananKod: secilenKod
-          };
-          try {
-            localStorage.setItem(`oyla_state_${oturumKodu}`, JSON.stringify(bitisPayload));
-          } catch (_) {}
-          fetch(`https://ntfy.sh/${KANAL_ONEK}-${oturumKodu}-soru`, {
-            method: 'POST',
-            body: JSON.stringify(bitisPayload)
-          }).catch(() => {});
-
           if (secilenSik && onSureBittiSecim) {
             onSureBittiSecim(secilenSik.metin);
           }
@@ -160,7 +116,13 @@ export default function CanliOylamaPaneli({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [oylamaAktif, aktifSoru, oturumKodu, onSureBittiSecim]);
+  }, [
+    oylamaAktif,
+    aktifSoru,
+    onSureBittiSecim,
+    setCanliOylamaDurumu,
+    soruyuTelefonlaraYayinla
+  ]);
 
   const oylamayiBaslat = () => {
     if (!aktifSoru) return;
@@ -169,28 +131,9 @@ export default function CanliOylamaPaneli({
     setKazananKod(null);
     setKalanSn(15);
     setOylamaAktif(true);
+    setCanliOylamaDurumu({ aktif: true, kazananKod: null });
     soundEngine.sistemBaslat();
-
-    const payload = {
-      tip: 'SORU_YAYINLA',
-      oturum: oturumKodu,
-      soru: aktifSoru,
-      oylamaAktif: true,
-      kalanSn: 15,
-      zaman: Date.now()
-    };
-
-    try {
-      localStorage.setItem(`oyla_state_${oturumKodu}`, JSON.stringify(payload));
-      const bc = new BroadcastChannel(`${KANAL_ONEK}-${oturumKodu}`);
-      bc.postMessage(payload);
-      bc.close();
-    } catch (_) {}
-
-    fetch(`https://ntfy.sh/${KANAL_ONEK}-${oturumKodu}-soru`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }).catch(() => {});
+    soruyuTelefonlaraYayinla(aktifSoru, true, null);
   };
 
   if (tamamlandi || !aktifSoru) {
@@ -207,7 +150,7 @@ export default function CanliOylamaPaneli({
           fontSize: '0.92rem'
         }}
       >
-        ✓ Bu odadaki tüm sorular oylandı ve tamamlandı.
+        ✓ Bu odadaki sorular tamamlandı.
       </div>
     );
   }
@@ -227,7 +170,6 @@ export default function CanliOylamaPaneli({
         gap: '0.9rem'
       }}
     >
-      {/* Üst Başlık ve QR Kodu */}
       <div
         style={{
           display: 'flex',
@@ -237,111 +179,59 @@ export default function CanliOylamaPaneli({
           flexWrap: 'wrap'
         }}
       >
-        <div>
-          <div
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.82rem',
-              color: 'var(--accent-cyan)',
-              fontWeight: 700
-            }}
-          >
-            CANLI SINIF OYLAMASI // {aktifSoru.baslik}
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.78rem',
-              color: 'var(--text-secondary)',
-              marginTop: '0.2rem'
-            }}
-          >
-            Oturum Kodu: <strong style={{ color: '#fff' }}>{oturumKodu}</strong> •{' '}
-            <Users size={13} style={{ verticalAlign: 'middle' }} /> Toplam Oy: {toplamOy}
-          </div>
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.84rem',
+            color: 'var(--accent-cyan)',
+            fontWeight: 700
+          }}
+        >
+          {aktifSoru.baslik} • <Users size={14} style={{ verticalAlign: 'middle' }} /> {toplamOy} Oy
         </div>
 
         <button
           type="button"
-          className="btn btn-kucuk"
-          onClick={() => setQrBuyuk((prev) => !prev)}
-          title="Telefonla okutmak için QR kodu büyüt"
+          className="btn btn-kucuk btn-basari"
+          onClick={oylamayiBaslat}
+          disabled={oylamaAktif}
         >
-          <QrCode size={16} />
-          <span>{qrBuyuk ? 'QR GİZLE' : 'QR GÖSTER'}</span>
+          {oylamaAktif ? (
+            <>
+              <Clock size={15} />
+              <span>OYLAMA: {kalanSn} SN</span>
+            </>
+          ) : kazananKod ? (
+            <>
+              <RotateCcw size={15} />
+              <span>15 SN TEKRAR OYLA</span>
+            </>
+          ) : (
+            <>
+              <Play size={15} />
+              <span>15 SN OYLAMA BAŞLAT</span>
+            </>
+          )}
         </button>
       </div>
 
-      {/* Büyütülebilir QR Alanı */}
-      {qrBuyuk && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            padding: '0.85rem',
-            borderRadius: '10px',
-            background: '#0d1626',
-            border: '1px solid var(--accent-cyan)',
-            flexWrap: 'wrap'
-          }}
-        >
-          <img
-            src={qrGorselUrl}
-            alt="Canlı Oylama QR Kodu"
-            style={{
-              width: '130px',
-              height: '130px',
-              borderRadius: '8px',
-              background: '#fff',
-              padding: '6px'
-            }}
-          />
-          <div
-            style={{
-              flex: 1,
-              minWidth: '180px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.82rem',
-              lineHeight: 1.5,
-              color: '#cbd5e1'
-            }}
-          >
-            <div style={{ color: 'var(--accent-cyan)', fontWeight: 700 }}>
-              TELEFONLA OKUTUN:
-            </div>
-            <div>QR kodu okuttuğunuzda telefonunuzda bu sorunun A ve B şıkları açılır.</div>
-            <div style={{ color: 'var(--text-secondary)', marginTop: '0.3rem', wordBreak: 'break-all' }}>
-              {oylaUrl}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2 Şık (A ve B) */}
+      {/* Tıklanabilir Olmayan 2 Şık (Sadece Oylama Sonucunu Gösterir) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         {aktifSoru.siklar.map((sik) => {
           const oySayisi = oylar[sik.kod] || 0;
           const yuzde = toplamOy > 0 ? Math.round((oySayisi / toplamOy) * 100) : 0;
-          const kazananMi = kazananKod === sik.kod;
+          const seciliSonuc = kazananKod === sik.kod;
 
           return (
             <div
               key={sik.kod}
-              onClick={() => {
-                if (!oylamaAktif && onSureBittiSecim) {
-                  setKazananKod(sik.kod);
-                  onSureBittiSecim(sik.metin);
-                }
-              }}
               style={{
-                cursor: oylamaAktif ? 'default' : 'pointer',
                 padding: '0.75rem 0.95rem',
                 borderRadius: '8px',
                 border: `2px solid ${
-                  kazananMi ? 'var(--status-success)' : 'rgba(0, 168, 255, 0.35)'
+                  seciliSonuc ? 'var(--status-success)' : 'rgba(0, 168, 255, 0.3)'
                 }`,
-                background: kazananMi
+                background: seciliSonuc
                   ? 'rgba(0, 230, 118, 0.18)'
                   : 'rgba(17, 27, 43, 0.85)',
                 display: 'flex',
@@ -359,23 +249,23 @@ export default function CanliOylamaPaneli({
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 700,
                   fontSize: '0.95rem',
-                  color: kazananMi ? 'var(--status-success)' : '#f8fafc'
+                  color: seciliSonuc ? 'var(--status-success)' : '#f8fafc'
                 }}
               >
                 <span
                   style={{
                     padding: '0.2rem 0.55rem',
                     borderRadius: '5px',
-                    background: kazananMi
+                    background: seciliSonuc
                       ? 'var(--status-success)'
                       : 'rgba(0, 240, 255, 0.15)',
-                    color: kazananMi ? '#040810' : 'var(--accent-cyan)'
+                    color: seciliSonuc ? '#040810' : 'var(--accent-cyan)'
                   }}
                 >
                   {sik.kod}
                 </span>
                 <span>{sik.metin}</span>
-                {kazananMi && <CheckCircle2 size={18} color="var(--status-success)" />}
+                {seciliSonuc && <CheckCircle2 size={18} color="var(--status-success)" />}
               </div>
 
               <div
@@ -383,7 +273,7 @@ export default function CanliOylamaPaneli({
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.85rem',
                   fontWeight: 700,
-                  color: kazananMi ? 'var(--status-success)' : 'var(--accent-cyan)'
+                  color: seciliSonuc ? 'var(--status-success)' : 'var(--accent-cyan)'
                 }}
               >
                 {oySayisi} oy (%{yuzde})
@@ -391,53 +281,6 @@ export default function CanliOylamaPaneli({
             </div>
           );
         })}
-      </div>
-
-      {/* 15 Saniyelik Oylama Kontrol Satırı */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '0.75rem',
-          flexWrap: 'wrap'
-        }}
-      >
-        <button
-          type="button"
-          className="btn btn-kucuk btn-basari"
-          onClick={oylamayiBaslat}
-          disabled={oylamaAktif}
-        >
-          {oylamaAktif ? (
-            <>
-              <Clock size={15} />
-              <span>OYLAMA SÜRÜYOR: {kalanSn} SN</span>
-            </>
-          ) : kazananKod ? (
-            <>
-              <RotateCcw size={15} />
-              <span>15 SN TEKRAR OYLA</span>
-            </>
-          ) : (
-            <>
-              <Play size={15} />
-              <span>15 SN OYLAMA BAŞLAT</span>
-            </>
-          )}
-        </button>
-
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.8rem',
-            color: 'var(--text-secondary)'
-          }}
-        >
-          {oylamaAktif
-            ? 'Telefonlardan oy bekleniyor...'
-            : '15 sn bitince en çok oy alan şık yeşil yanar.'}
-        </span>
       </div>
     </div>
   );
